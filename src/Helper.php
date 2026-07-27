@@ -24,7 +24,6 @@ class Helper
     }
 
     /**
-     *
      * @param unknown $object
      */
     public static function prepareReturn(Arrayable $object, ?ResourceType $resourceType = null, array $attributes = [], array $excludedAttributes = [])
@@ -60,7 +59,6 @@ class Helper
         if (config('scim.omit_main_schema_in_return')) {
             $defaultSchema = collect($mapping->getDefaultSchema())->first();
 
-            // Move main schema to the top. It may not be defined, for example when only specific attributes are requested.
             $main = $result[$defaultSchema] ?? [];
             
             unset($result[$defaultSchema]);
@@ -82,12 +80,10 @@ class Helper
             $version = sprintf('W/"%s"', sha1($object->getKey() . $object->updated_at . $object->created_at));
         }
 
-        // Entity tags uniquely representing the requested resources. They are a string of ASCII characters placed between double quotes
         return $version;
     }
 
     /**
-     *
      * @param unknown      $object
      * @param ResourceType $resourceType
      */
@@ -99,8 +95,6 @@ class Helper
     }
 
     /**
-     * See https://tools.ietf.org/html/rfc7644#section-3.4.2.2
-     *
      * @throws SCIMException
      */
     public static function scimFilterToLaravelQuery(ResourceType $resourceType, Builder &$query, ParserPath $path)
@@ -121,13 +115,18 @@ class Helper
                 );
             }
         } elseif ($node instanceof Disjunction) {
-            foreach ($node->getTerms() as $term) {
-                $query->orWhere(
-                    function ($query) use ($term, $resourceType) {
-                        Helper::scimFilterToLaravelQuery($resourceType, $query, new ParserPath($term, $term->dump()));
+            $query->where(
+                function (Builder $nested) use ($node, $resourceType) {
+                    foreach ($node->getTerms() as $index => $term) {
+                        $method = $index === 0 ? 'where' : 'orWhere';
+                        $nested->{$method}(
+                            function ($query) use ($term, $resourceType) {
+                                Helper::scimFilterToLaravelQuery($resourceType, $query, new ParserPath($term, $term->dump()));
+                            }
+                        );
                     }
-                );
-            }
+                }
+            );
         } elseif ($node instanceof ValuePath) {
             throw new SCIMException('ValuePath not supported');
         } elseif ($node instanceof Factor) {
@@ -148,7 +147,6 @@ class Helper
                 $result .= $first . ":";
                 array_shift($partsCopy);
             } else {
-                // If no schema is provided, use the first schema as its schema.
                 $result .= $schemas[0] . ":";
             }
 
@@ -160,9 +158,6 @@ class Helper
         return $result;
     }
 
-    /**
-     *
-     */
     public static function flatten($array, array $schemas, $parts = [])
     {
         $result = [];
@@ -177,7 +172,6 @@ class Helper
 
                 $result[$final][$key] = $value;
             } elseif (is_array($value)) {
-                //Empty values do matter. For example in case of empty-ing a multi-valued attribute via PUT/replace
                 if (empty($value)) {
                     $partsCopy = $parts;
                     $partsCopy[] = $key;
