@@ -37,6 +37,16 @@ class HeaderTest extends TestCase
     }
 
 
+    public function testPatchBodyWithoutContentTypeIsRejected()
+    {
+        $this->withoutDeprecationHandling();
+
+        $response = $this->call('PATCH', '/scim/v2/Users/1', [], [], [], [], '{"Operations":[]}');
+
+        $response->assertStatus(404);
+        $response->assertJsonFragment(['detail' => 'The content-type header should be set to "application/scim+json"']);
+    }
+
     public function testPut(){
         $response = $this->put('/scim/v2/Users/1', [
             'userName' => 'newUserName'
